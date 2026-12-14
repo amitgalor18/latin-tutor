@@ -59,7 +59,7 @@ export const CurriculumPage: React.FC<CurriculumPageProps> = ({
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition ${
+          className={`toggle-thumb absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition ${
             checked ? 'left-5.5' : 'left-0.5'
           }`}
         />
@@ -623,6 +623,12 @@ export const CurriculumPage: React.FC<CurriculumPageProps> = ({
           <h2 className="text-lg font-semibold text-[#231F1B]">Display, Macrons & Typing Settings</h2>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {toggleSwitch(
+            settings.darkMode,
+            () => onUpdateSettings({ ...settings, darkMode: !settings.darkMode }),
+            'Dark Mode',
+            'Use a warm dark color scheme across all drills and tables'
+          )}
           {toggleSwitch(
             settings.showGrammarHints,
             () => onUpdateSettings({ ...settings, showGrammarHints: !settings.showGrammarHints }),

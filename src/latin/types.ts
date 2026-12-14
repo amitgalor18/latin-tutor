@@ -224,4 +224,5 @@ export interface AppSettings {
   showMacronBar: boolean;
   macronShortcut: boolean; // e.g. typing a- converts to ā
   showGrammarHints: boolean; // show declension/conjugation chips by default vs behind (i) icon
+  darkMode: boolean;
 }

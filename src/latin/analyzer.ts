@@ -43,6 +43,42 @@ export interface VerbAnalysis {
   canonicalForm: string;
 }
 
+export interface VerbParseSelection {
+  person: Person;
+  number: NumberGram;
+  tense: Tense;
+  mood: Mood;
+  voice: Voice;
+}
+
+export interface VerbParseEvaluation {
+  isCorrect: boolean;
+  validAnalyses: VerbAnalysis[];
+  fieldCorrect: {
+    person: boolean;
+    number: boolean;
+    tense: boolean;
+    mood: boolean;
+    voice: boolean;
+  };
+  validValues: {
+    persons: Person[];
+    numbers: NumberGram[];
+    tenses: Tense[];
+    moods: Mood[];
+    voices: Voice[];
+  };
+}
+
+/**
+ * Formats a dictionary verb meaning as an English infinitive (e.g. "love" -> "to love").
+ */
+export function formatVerbInfinitiveMeaning(meaning: string): string {
+  const trimmed = meaning.trim();
+  if (!trimmed) return '';
+  return /^to\s+/i.test(trimmed) ? trimmed : `to ${trimmed}`;
+}
+
 /**
  * Finds ALL valid grammatical analyses for a given inflected noun form
  * (e.g., "puellae" -> Gen Sg, Dat Sg, Nom Pl, Voc Pl).
@@ -118,6 +154,75 @@ export function analyzeVerbForm(
   }
 
   return results;
+}
+
+/**
+ * Evaluates a user's multi-attribute verb parse answer (person, number, tense,
+ * mood, voice), accepting any valid ambiguous analysis for the verb form.
+ */
+export function evaluateVerbParseAnswer(
+  verb: VerbEntry,
+  surfaceForm: string,
+  selection: VerbParseSelection,
+  curriculum: CurriculumConfig,
+  strictMacrons = false
+): VerbParseEvaluation {
+  const validAnalyses = analyzeVerbForm(verb, surfaceForm, curriculum, strictMacrons);
+
+  // Deponent verb analyses always carry voice: 'act'
+  const effectiveVoice: Voice = verb.deponent ? 'act' : selection.voice;
+
+  const exactMatch = validAnalyses.find(
+    (a) =>
+      a.person === selection.person &&
+      a.number === selection.number &&
+      a.tense === selection.tense &&
+      a.mood === selection.mood &&
+      a.voice === effectiveVoice
+  );
+
+  const isCorrect = Boolean(exactMatch);
+
+  // Choose the closest valid analysis for fair per-field breakdown when partially right
+  let bestAnalysis: VerbAnalysis | undefined = exactMatch;
+  if (!bestAnalysis && validAnalyses.length > 0) {
+    let bestScore = -1;
+    for (const a of validAnalyses) {
+      let score = 0;
+      if (a.person === selection.person) score++;
+      if (a.number === selection.number) score++;
+      if (a.tense === selection.tense) score++;
+      if (a.mood === selection.mood) score++;
+      if (a.voice === effectiveVoice) score++;
+      if (score > bestScore) {
+        bestScore = score;
+        bestAnalysis = a;
+      }
+    }
+  }
+
+  const fieldCorrect = {
+    person: bestAnalysis ? bestAnalysis.person === selection.person : false,
+    number: bestAnalysis ? bestAnalysis.number === selection.number : false,
+    tense: bestAnalysis ? bestAnalysis.tense === selection.tense : false,
+    mood: bestAnalysis ? bestAnalysis.mood === selection.mood : false,
+    voice: bestAnalysis ? bestAnalysis.voice === effectiveVoice : false,
+  };
+
+  const validValues = {
+    persons: Array.from(new Set(validAnalyses.map((a) => a.person))),
+    numbers: Array.from(new Set(validAnalyses.map((a) => a.number))),
+    tenses: Array.from(new Set(validAnalyses.map((a) => a.tense))),
+    moods: Array.from(new Set(validAnalyses.map((a) => a.mood))),
+    voices: Array.from(new Set(validAnalyses.map((a) => a.voice))),
+  };
+
+  return {
+    isCorrect,
+    validAnalyses,
+    fieldCorrect,
+    validValues,
+  };
 }
 
 /**

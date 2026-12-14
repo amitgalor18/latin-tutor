@@ -4,7 +4,13 @@ import { conjugateVerbForm, conjugateVerbTable } from '../verbs';
 import { declineAdjectiveForm } from '../adjectives';
 import { deriveAdverbFromAdjective, getAdverbForm } from '../adverbs';
 import { applyMacronShortcut, gradeLatinAnswer, stripMacrons } from '../macrons';
-import { analyzeNounForm, analyzePronounForm, analyzeVerbForm } from '../analyzer';
+import {
+  analyzeNounForm,
+  analyzePronounForm,
+  analyzeVerbForm,
+  evaluateVerbParseAnswer,
+  formatVerbInfinitiveMeaning,
+} from '../analyzer';
 import { ALL_PRONOUN_IDS, CLASSICAL_PRONOUNS, declinePronounForm } from '../pronouns';
 import { AdjectiveEntry, CurriculumConfig, NounEntry, VerbEntry } from '../types';
 
@@ -497,5 +503,111 @@ describe('Ambiguity / Syncretism Analyzer', () => {
     expect(declinePronounForm(qui, 'f', 'dat', 'pl')?.form).toBe('quibus');
     const quaeMatches = analyzePronounForm(qui, 'quae', false);
     expect(quaeMatches).toHaveLength(4); // f nom sg, f nom pl, n nom pl, n acc pl
+  });
+});
+
+describe('Verb Parsing Drill Evaluator', () => {
+  const amo: VerbEntry = {
+    id: 'v_amo',
+    pos: 'verb',
+    principalParts: ['amō', 'amāre', 'amāvī', 'amātus'],
+    conjugation: '1',
+    meaning: 'love',
+  };
+  const duco: VerbEntry = {
+    id: 'v_duco',
+    pos: 'verb',
+    principalParts: ['dūcō', 'dūcere', 'dūxī', 'ductus'],
+    conjugation: '3',
+    meaning: 'lead, consider',
+  };
+  const conor: VerbEntry = {
+    id: 'v_conor',
+    pos: 'verb',
+    principalParts: ['cōnor', 'cōnārī', 'cōnātus sum'],
+    conjugation: '1',
+    deponent: true,
+    meaning: 'try, attempt',
+  };
+
+  it('formats verb meanings as English infinitives without duplicating "to"', () => {
+    expect(formatVerbInfinitiveMeaning('love')).toBe('to love');
+    expect(formatVerbInfinitiveMeaning('carry, bring')).toBe('to carry, bring');
+    expect(formatVerbInfinitiveMeaning('to eat')).toBe('to eat');
+    expect(formatVerbInfinitiveMeaning('To run')).toBe('To run');
+  });
+
+  it('accepts exact verb parse answers and reports per-field misses accurately', () => {
+    const exact = evaluateVerbParseAnswer(
+      amo,
+      'amābās',
+      { person: 2, number: 'sg', tense: 'impf', mood: 'ind', voice: 'act' },
+      FULL_CURRICULUM,
+      false
+    );
+    expect(exact.isCorrect).toBe(true);
+    expect(exact.fieldCorrect).toEqual({
+      person: true,
+      number: true,
+      tense: true,
+      mood: true,
+      voice: true,
+    });
+
+    const partial = evaluateVerbParseAnswer(
+      amo,
+      'amābās',
+      { person: 2, number: 'sg', tense: 'pres', mood: 'ind', voice: 'pass' },
+      FULL_CURRICULUM,
+      false
+    );
+    expect(partial.isCorrect).toBe(false);
+    expect(partial.fieldCorrect.person).toBe(true);
+    expect(partial.fieldCorrect.number).toBe(true);
+    expect(partial.fieldCorrect.tense).toBe(false);
+    expect(partial.fieldCorrect.mood).toBe(true);
+    expect(partial.fieldCorrect.voice).toBe(false);
+    expect(partial.validValues.tenses).toEqual(['impf']);
+    expect(partial.validValues.voices).toEqual(['act']);
+  });
+
+  it('accepts any valid analysis on ambiguous forms (dūcam) and rejects incompatible mixes', () => {
+    const asFutureInd = evaluateVerbParseAnswer(
+      duco,
+      'dūcam',
+      { person: 1, number: 'sg', tense: 'fut', mood: 'ind', voice: 'act' },
+      FULL_CURRICULUM,
+      false
+    );
+    expect(asFutureInd.isCorrect).toBe(true);
+
+    const asPresSubj = evaluateVerbParseAnswer(
+      duco,
+      'dūcam',
+      { person: 1, number: 'sg', tense: 'pres', mood: 'subj', voice: 'act' },
+      FULL_CURRICULUM,
+      false
+    );
+    expect(asPresSubj.isCorrect).toBe(true);
+
+    const incompatible = evaluateVerbParseAnswer(
+      duco,
+      'dūcam',
+      { person: 1, number: 'sg', tense: 'fut', mood: 'subj', voice: 'act' },
+      FULL_CURRICULUM,
+      false
+    );
+    expect(incompatible.isCorrect).toBe(false);
+  });
+
+  it('evaluates deponent verbs cleanly as active voice', () => {
+    const res = evaluateVerbParseAnswer(
+      conor,
+      'cōnātur',
+      { person: 3, number: 'sg', tense: 'pres', mood: 'ind', voice: 'act' },
+      FULL_CURRICULUM,
+      false
+    );
+    expect(res.isCorrect).toBe(true);
   });
 });

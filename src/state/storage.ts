@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showMacronBar: true,
   macronShortcut: true,
   showGrammarHints: false,
+  darkMode: false,
 };
 
 export function createInitialState(): PersistedState {
