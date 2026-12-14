@@ -39,7 +39,7 @@ import {
   filterVerbsByCurriculum,
 } from './curriculum';
 
-export type PracticeMode = 'prompt' | 'chart' | 'identify' | 'agree_adverb' | 'weak_spots';
+export type PracticeMode = 'prompt' | 'chart' | 'identify' | 'verb_parse' | 'agree_adverb' | 'weak_spots';
 
 export interface PracticeFilter {
   category: 'all' | PartOfSpeech;
@@ -103,6 +103,21 @@ export interface IdentifyPronounQuestion {
 }
 
 export type IdentifyQuestion = IdentifyNounQuestion | IdentifyVerbQuestion | IdentifyPronounQuestion;
+
+export interface VerbParseQuestion {
+  kind: 'verb_parse';
+  id: string;
+  wordId: string;
+  slotKey: string;
+  verb: VerbEntry;
+  surfaceForm: string;
+  canonicalForm: string;
+  targetTense: Tense;
+  targetMood: Mood;
+  targetVoice: Voice;
+  targetPerson: Person;
+  targetNumber: NumberGram;
+}
 
 export interface ChartDrillTarget {
   kind: 'noun_chart' | 'verb_chart' | 'pronoun_chart';
@@ -632,6 +647,73 @@ export function generateIdentifyQuestion(
       }
     }
   }
+  return weightedPick(candidates);
+}
+
+/**
+ * Generates a Verb Parsing question: presents a conjugated Latin verb form
+ * along with its dictionary citation and meaning so the user identifies its
+ * person, number, tense, mood, and voice via multiple-choice buttons.
+ */
+export function generateVerbParseQuestion(
+  base: VocabularyPool,
+  state: PersistedState,
+  weakMode = false,
+  excludeKeys: Set<string> = new Set()
+): VerbParseQuestion | null {
+  const pool = buildActivePool(base, state);
+  const curr = state.curriculum;
+
+  if (
+    pool.verbs.length === 0 ||
+    curr.verbs.tenses.length === 0 ||
+    curr.verbs.moods.length === 0 ||
+    curr.verbs.voices.length === 0
+  ) {
+    return null;
+  }
+
+  const candidates: {
+    item: VerbParseQuestion;
+    weight: number;
+  }[] = [];
+
+  for (const verb of pool.verbs) {
+    const voices: Voice[] = verb.deponent ? ['act'] : curr.verbs.voices;
+    for (const mood of curr.verbs.moods) {
+      for (const tense of curr.verbs.tenses) {
+        for (const voice of voices) {
+          const table = conjugateVerbTable(verb, tense, mood, voice);
+          if (!table) continue;
+          for (const slot of PERSON_NUMBER_SLOTS) {
+            const entry = table[slot.key];
+            if (!entry) continue;
+            const slotKey = verbSlotKey(verb.conjugation, tense, mood, voice, slot.person, slot.number);
+            const qId = `vp::${verb.id}::${slotKey}`;
+            if (excludeKeys.has(qId)) continue;
+            candidates.push({
+              item: {
+                kind: 'verb_parse',
+                id: qId,
+                wordId: verb.id,
+                slotKey,
+                verb,
+                surfaceForm: entry.form,
+                canonicalForm: entry.form,
+                targetTense: tense,
+                targetMood: mood,
+                targetVoice: voice,
+                targetPerson: slot.person,
+                targetNumber: slot.number,
+              },
+              weight: computeWeight(verb.id, slotKey, state, weakMode),
+            });
+          }
+        }
+      }
+    }
+  }
+
   return weightedPick(candidates);
 }
 

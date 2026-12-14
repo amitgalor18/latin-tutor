@@ -5,10 +5,13 @@ import {
   Compass,
   Flame,
   Layers,
+  ListChecks,
+  Moon,
   PenLine,
   SearchCheck,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Table2,
   Target,
 } from 'lucide-react';
@@ -38,6 +41,7 @@ import { countWeakItems, PracticeFilter, VocabularyPool } from './state/selector
 import { SingleFormDrill } from './pages/SingleFormDrill';
 import { ChartDrill } from './pages/ChartDrill';
 import { IdentifyDrill } from './pages/IdentifyDrill';
+import { VerbParsingDrill } from './pages/VerbParsingDrill';
 import { CurriculumPage } from './pages/CurriculumPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { VocabularyPage } from './pages/VocabularyPage';
@@ -58,6 +62,9 @@ type ActiveDrill =
     }
   | {
       type: 'identify';
+    }
+  | {
+      type: 'verb_parse';
     };
 
 const BASE_POOL: VocabularyPool = {
@@ -77,6 +84,10 @@ export function App() {
   useEffect(() => {
     progressStore.save(state);
   }, [state]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', Boolean(state.settings.darkMode));
+  }, [state.settings.darkMode]);
 
   const curriculumSummary = useMemo(
     () => summarizeCurriculum(state.curriculum),
@@ -222,6 +233,24 @@ export function App() {
             >
               Macrons: {state.settings.strictMacrons ? 'Strict' : 'Optional'}
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleUpdateSettings({
+                  ...state.settings,
+                  darkMode: !state.settings.darkMode,
+                })
+              }
+              title={state.settings.darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={state.settings.darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#DDD3C5] bg-white text-[#665E54] transition hover:border-[#B84A2E]/60 hover:text-[#231F1B]"
+            >
+              {state.settings.darkMode ? (
+                <Sun className="h-3.5 w-3.5 text-[#B47B2B]" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -242,6 +271,15 @@ export function App() {
             <IdentifyDrill
               pool={BASE_POOL}
               state={state}
+              onRecordAttempt={handleRecordAttempt}
+              onTogglePinWord={handleTogglePinWord}
+              onExit={() => setActiveDrill(null)}
+            />
+          ) : activeDrill.type === 'verb_parse' ? (
+            <VerbParsingDrill
+              pool={BASE_POOL}
+              state={state}
+              sessionLength={sessionLength}
               onRecordAttempt={handleRecordAttempt}
               onTogglePinWord={handleTogglePinWord}
               onExit={() => setActiveDrill(null)}
@@ -398,7 +436,22 @@ export function App() {
                   </p>
                 </button>
 
-                {/* 4. Adj–Noun Agreement & Adverbs */}
+                {/* 4. Verb Parsing */}
+                <button
+                  type="button"
+                  onClick={() => setActiveDrill({ type: 'verb_parse' })}
+                  className="group rounded-2xl border border-[#E7DFD3] bg-white p-6 text-left transition hover:border-[#B84A2E] hover:shadow-sm"
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1EAE0] text-[#B84A2E] transition group-hover:bg-[#B84A2E] group-hover:text-white">
+                    <ListChecks className="h-5 w-5" />
+                  </div>
+                  <h3 className="mt-4 text-base font-semibold text-[#231F1B]">Verb Parsing</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[#665E54]">
+                    See a conjugated Latin verb (<span className="font-latin">amābās</span>) with its dictionary entry and identify its person, number, tense, mood, and voice with multiple-choice buttons.
+                  </p>
+                </button>
+
+                {/* 5. Adj–Noun Agreement & Adverbs */}
                 <button
                   type="button"
                   onClick={() =>

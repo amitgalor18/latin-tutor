@@ -9,8 +9,10 @@ import {
   generateAgreementOrAdverbQuestion,
   generateIdentifyQuestion,
   generateSingleFormQuestion,
+  generateVerbParseQuestion,
   pickChartTarget,
 } from '../selector';
+import { analyzeVerbForm } from '../../latin/analyzer';
 import {
   DCC_ADJECTIVES,
   DCC_NOUNS,
@@ -60,10 +62,12 @@ describe('Persistence, Mistake Tracking & Backup', () => {
   it('exports and imports JSON state round-trip cleanly', () => {
     let state = createInitialState();
     state.pinnedWordIds.push('v_fero');
+    state.settings.darkMode = true;
     const json = exportStateJson(state);
     const restored = parseImportedState(json);
     expect(restored).not.toBeNull();
     expect(restored?.pinnedWordIds).toContain('v_fero');
+    expect(restored?.settings.darkMode).toBe(true);
     expect(parseImportedState('{bad')).toBeNull();
   });
 
@@ -79,5 +83,17 @@ describe('Persistence, Mistake Tracking & Backup', () => {
     expect(pickChartTarget(POOL, state, 'noun')).not.toBeNull();
     expect(pickChartTarget(POOL, state, 'verb')).not.toBeNull();
     expect(pickChartTarget(POOL, state, 'pronoun')).not.toBeNull();
+  });
+
+  it('generates valid Verb Parsing questions respecting enabled curriculum settings', () => {
+    const state = createInitialState();
+    for (let i = 0; i < 20; i++) {
+      const q = generateVerbParseQuestion(POOL, state);
+      expect(q).not.toBeNull();
+      expect(state.curriculum.verbs.tenses).toContain(q!.targetTense);
+      expect(state.curriculum.verbs.moods).toContain(q!.targetMood);
+      expect(state.curriculum.verbs.voices).toContain(q!.targetVoice);
+      expect(analyzeVerbForm(q!.verb, q!.surfaceForm, state.curriculum, false).length).toBeGreaterThan(0);
+    }
   });
 });
